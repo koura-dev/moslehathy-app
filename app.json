@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "المصلحتي",
+    "slug": "moslehathy-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "moslehathy",
+    "icon": "./assets/img/icon-512.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/img/emblem.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F172A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.koura.moslehathy"
+    },
+    "android": {
+      "package": "com.koura.moslehathy",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/img/icon-512.png",
+        "backgroundColor": "#0F172A"
+      },
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/img/favicon-32.png"
+    }
+  }
+}
