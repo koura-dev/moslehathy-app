@@ -1,0 +1,13 @@
+{
+  "name": "moslehathy-api",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Moslehathy API — customers and technicians",
+  "engines": {
+    "node": "26.x"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "main": "index.js"
+}

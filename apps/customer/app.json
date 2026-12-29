@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "المصلحتي",
+    "slug": "moslehathy-customer",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "scheme": "moslehathy",
+    "icon": "./assets/img/icon-512.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/img/emblem.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F172A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.koura.moslehathy"
+    },
+    "android": {
+      "package": "com.koura.moslehathy",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/img/icon-512.png",
+        "backgroundColor": "#0F172A"
+      },
+      "edgeToEdgeEnabled": true,
+      "versionCode": 2
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/img/favicon-32.png"
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "blockedPermissions": [
+              "android.permission.RECORD_AUDIO",
+              "android.permission.SYSTEM_ALERT_WINDOW",
+              "android.permission.READ_EXTERNAL_STORAGE",
+              "android.permission.WRITE_EXTERNAL_STORAGE",
+              "android.permission.USE_BIOMETRIC",
+              "android.permission.USE_FINGERPRINT",
+              "android.permission.VIBRATE",
+              "android.permission.CAMERA"
+            ]
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "293a650b-5eba-4706-a0ce-03850175795e"
+      }
+    }
+  }
+}

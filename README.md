@@ -1,57 +1,67 @@
-# المصلحتي — تطبيق الموبايل (Expo + TypeScript)
+# المصلحتي — El-Moslehathy
 
-نسخة موبايل من موقع المصلحتي (https://koura-dev.github.io/moslehathy/) على نفس الباك اند الحي.
+خدمات منزلية: عميل يطلب صنايعي، وصنايعي يستقبل الطلب وينفذه.
 
-- **الـAPI:** `https://moslehathy-api.vercel.app` (Node + Supabase)
-- **الهوية:** كحلي `#0F172A` + برتقالي `#F97316`، خط Tajawal، عربي RTL بالكامل، أرقام لاتيني.
-- **الوضع الليلي:** يتبع إعداد الموبايل تلقائيًا (`userInterfaceStyle: automatic`).
+## المحتويات
 
-## التشغيل
+| المسار | إيه هو |
+|---|---|
+| `server/` | الـAPI (Node، من غير أي مكتبات) — عميل + صنايعي. ده اللي متوصل بـVercel project `moslehathy-api`. |
+| `apps/customer/` | تطبيق العميل (Expo / React Native). package: `com.koura.moslehathy` |
+| `apps/technician/` | تطبيق الصنايعي (Expo / React Native). package: `com.koura.moslehathy.technician` |
+
+الموقع (HTML/CSS/JS) في ريبو تاني: `koura-dev/moslehathy`، وبيتكلم مع نفس الـAPI.
+
+## الـAPI
+
+- كل الردود JSON: `{ "data": ... }` أو `{ "error": { code, message, details } }`
+- المصادقة: `Authorization: Bearer <access_token>` (Supabase Auth)
+- مفاتيح البيئة: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY`, `DATA_ENC_KEY`, `DATA_HMAC_KEY`, `ALLOWED_ORIGINS`, `REQUIRE_EMAIL_CONFIRM`
+- بيانات المستخدمين الحساسة (أرقام الموبايل، العناوين، أرقام المحافظ) متشفّرة AES-256-GCM، والبحث برقم الموبايل بـHMAC.
+
+### مسارات العميل
+
+| method | path | ملاحظات |
+|---|---|---|
+| GET | `/health` | فحص سريع |
+| GET | `/crafts` | الأقسام |
+| GET | `/workers?craft=&governorate=&q=` | قائمة الصنايعية |
+| GET | `/workers/:id` | تفاصيل + خدمات + معرض + مواعيد + تقييمات |
+| POST | `/auth/register` | `{ full_name, email, password, phone, governorate, role? }` |
+| POST | `/auth/login` | `{ email, password }` |
+| POST | `/auth/refresh` | `{ refresh_token }` |
+| GET/PATCH | `/me` | الحساب |
+| GET/POST | `/addresses` , DELETE `/addresses/:id` | العناوين |
+| GET/POST | `/bookings` | إنشاء طلب / طلباتي |
+| GET | `/bookings/:id` | تفاصيل الطلب |
+| POST | `/bookings/:id/status` | العميل: `cancelled` فقط |
+| POST | `/bookings/:id/review` | تقييم بعد `done` — بيحدّث تقييم الصنايعي |
+| GET | `/bookings/:id/payment` | طرق دفع الصنايعي + حالة الدفع |
+| POST | `/bookings/:id/payment/proof` | العميل يرفع إثبات التحويل `{ method, image_base64, mime }` |
+| POST | `/bookings/:id/payment/confirm` | الصنايعي يأكد استلام المبلغ |
+
+### مسارات الصنايعي
+
+| method | path | ملاحظات |
+|---|---|---|
+| GET | `/worker/me` | البروفايل + الخدمات + أرقام المحافظ + العدادات |
+| PATCH | `/worker/me` | إنشاء/تعديل بروفايل الصنايعي (`craft_slug`, `area`, `governorate`, `headline`, `bio`, `min_price_egp`, `is_available`) |
+| GET | `/worker/requests` | الطلبات الجديدة (`waiting`) |
+| GET | `/worker/jobs` | الشغل الجاري (`accepted`, `on_the_way`) |
+| GET | `/worker/history` | المنتهي (`done`, `cancelled`) |
+| POST | `/bookings/:id/status` | الصنايعي: `accepted` / `on_the_way` / `done` / `cancelled` |
+| POST | `/worker/payment-methods` | `{ method, number, holder_name }` — فودافون/أورنج/اتصالات كاش/إنستاباي |
+
+### الدفع
+
+العميل بيدفع للصنايعي مباشرة: كاش عند التسليم، أو تحويل على فودافون كاش / أورنج كاش / اتصالات كاش / إنستاباي.
+بعد ما الصنايعي يعلّم الشغل `done`، العميل بيشوف أرقام الصنايعي ويحوّل ويرفع صورة الإثبات (`payment_status = claimed`)،
+والصنايعي يأكد الاستلام (`confirmed`). مفيش كروت ومفيش أرقام سرية.
+
+## تشغيل
 
 ```bash
-npm install
-npx expo start          # افتح الكود على Expo Go
-npx expo start --web    # نسخة ويب للاختبار السريع
+cd server && node api/index.js   # محلياً عبر أي runtime بيقرأ process.env
+cd apps/customer && npm install && npx expo start
+cd apps/technician && npm install && npx expo start
 ```
-
-## الشاشات
-
-| # | الشاشة | الملف | الـendpoint |
-|---|--------|-------|-------------|
-| 1 | سبلاش | `src/screens/Splash.tsx` | — |
-| 2 | تسجيل الدخول | `src/screens/Login.tsx` | `POST /auth/login` |
-| 3 | حساب جديد | `src/screens/Signup.tsx` | `POST /auth/register` |
-| 4 | الرئيسية | `src/screens/Home.tsx` | `GET /crafts`, `GET /workers` |
-| 5 | الخدمات | `src/screens/Services.tsx` | `GET /crafts` |
-| 6 | الفنيين + الفلترة | `src/screens/Pros.tsx` | `GET /workers` |
-| 7 | صفحة الفني | `src/screens/Pro.tsx` | `GET /workers/:id` |
-| 8 | الحجز | `src/screens/Booking.tsx` | `POST /bookings` |
-| 9 | طلباتي | `src/screens/Orders.tsx` | `GET /bookings`, `POST /bookings/:id/status` |
-| 10 | التقييم | `src/screens/Review.tsx` | `POST /bookings/:id/review` |
-| 11 | حسابي | `src/screens/Profile.tsx` | `GET /me`, `PATCH /me` |
-| 12 | تواصل معنا | `src/screens/Contact.tsx` | — (واتساب/إيميل) |
-
-## البنية
-
-```
-src/
-  api/client.ts        عميل الـAPI (نفس عقد الموقع: Bearer + {data} + {error:{code,message}})
-  store/auth.tsx       الجلسة (expo-secure-store على الموبايل، localStorage على الويب)
-  theme/tokens.ts      ألوان وأحجام وخطوط الموقع حرفيًا
-  theme/ThemeContext   الوضع الليلي/النهاري
-  components/Icon.tsx  ٣٤ أيقونة منقولة من SVG sprite بتاع الموقع نفسه
-  ui/kit.tsx           أزرار، كروت، شيبس، نجوم، حقول، توست، حالات فاضي/تحميل
-  ui/Screen.tsx        الهيدر + الإطار المشترك
-  screens/             الشاشات
-  nav.tsx              تابات سفلية + ستاك
-```
-
-## بناء APK من غير حساب Expo
-
-الريبو فيه `.github/workflows/android-apk.yml`: ترفع الكود على GitHub، وتشغّل الـworkflow من تبويب Actions، وهيديك APK جاهز للتركيب (debug) كـartifact — من غير EAS ولا حساب Expo.
-
-## ملاحظات
-
-- مفاتيح: مفيش أي مفتاح سري في الكود — بس `API_BASE` والمفتاح العام `sb_publishable_…` (نفس اللي في `config.js` بتاع الموقع).
-- **جوجل:** زرار «الدخول بجوجل» موجود وشكله جاهز، لكن `/auth/google/start` بيجبر الـredirect على `https://koura-dev.github.io/moslehathy/` ومش بيحترم `redirect_to`، فالتطبيق مش يقدر يستلم التوكن. لما الـbackend يسمح بـ`moslehathy://auth` (أو Supabase يضيفه في Redirect URLs) يتوصل الزرار بـ`expo-auth-session` + `POST /auth/google/session`.
-- **APK:** لسه محتاج حساب Expo/EAS. `eas build -p android --profile preview` بعد `eas login`.

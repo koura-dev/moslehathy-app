@@ -1,0 +1,55 @@
+name: Screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "customer, technician, or both"
+        default: both
+      email:
+        description: "optional account to sign in with for the in-app screens"
+        default: ""
+      password:
+        description: "optional password for that account"
+        default: ""
+
+jobs:
+  shots:
+    name: ${{ matrix.app }} screenshots
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(github.event.inputs.app == 'both' && '["customer","technician"]' || format('["{0}"]', github.event.inputs.app)) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install app dependencies for web
+        working-directory: apps/${{ matrix.app }}
+        run: |
+          npm install --no-audit --no-fund
+          npx expo install expo-image-picker expo-build-properties react-native-web react-dom
+
+      - name: Export web bundle
+        working-directory: apps/${{ matrix.app }}
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Install the capture tool
+        run: npm install --no-audit --no-fund puppeteer
+
+      - name: Capture screens
+        working-directory: apps/${{ matrix.app }}
+        run: node ../../scripts/capture.js ${{ matrix.app }} dist shots "${{ github.event.inputs.email }}" "${{ github.event.inputs.password }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.app }}
+          path: |
+            apps/${{ matrix.app }}/shots/*.png
+            apps/${{ matrix.app }}/shots/capture.log
+          retention-days: 30

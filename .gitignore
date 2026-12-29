@@ -4,3 +4,12 @@ dist/
 web-build/
 *.log
 .DS_Store
+.idea/
+*.apk
+*.aab
+*.keystore
+*.jks
+.env
+.env.local
+apps/*/android/
+apps/*/ios/
