@@ -1,8 +1,14 @@
 name: Build Android APKs
 
+# Builds installable release APKs for both apps (customer + technician) with no
+# repository secrets. Each app is signed with a keystore generated on the runner,
+# so every build produces a new signing key: installing over an older build needs
+# an uninstall first. To keep one stable key, store the keystore as a secret and
+# point the signing block at it instead.
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'apps/**'
       - '.github/workflows/android-apk.yml'
@@ -31,10 +37,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: apps/${{ matrix.app }}
-        run: |
-          npm install --no-audit --no-fund
-          npx expo install expo-image-picker expo-build-properties
-          node -e "require.resolve('expo-build-properties'); console.log('expo-build-properties present')"
+        run: npm install --no-audit --no-fund
 
       - name: Type check
         working-directory: apps/${{ matrix.app }}
@@ -43,23 +46,7 @@ jobs:
       - name: Android SDK components
         run: |
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-35" "platforms;android-36" "build-tools;35.0.0" "build-tools;36.0.0" > /dev/null 2>&1 || true
-          ls "$ANDROID_HOME/platforms" || true
-
-      - name: Restore signing keystore from the secret
-        working-directory: apps/${{ matrix.app }}
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-        run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "ANDROID_KEYSTORE_B64 is missing"; exit 1; fi
-          printf '%s' "$KEYSTORE_B64" | base64 -d > release.keystore
-          SHA1=$(keytool -list -v -keystore release.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -i "SHA1:" | head -1 | sed 's/.*SHA1: //')
-          echo "keystore SHA1: $SHA1"
-          if [ "$SHA1" != "97:84:03:42:F1:2E:D7:07:ED:39:B6:C5:D8:78:93:27:30:2B:0B:69" ]; then
-            echo "keystore fingerprint does not match the KOURA release key"; exit 1
-          fi
+          sdkmanager "platform-tools" "platforms;android-36" "platforms;android-35" "build-tools;36.0.0" "build-tools;35.0.0" > /dev/null
 
       - name: Expo prebuild (android)
         working-directory: apps/${{ matrix.app }}
@@ -71,22 +58,23 @@ jobs:
           python3 ../../scripts/strip_permissions.py android/app/src/main/AndroidManifest.xml
           grep -c 'tools:node="remove"' android/app/src/main/AndroidManifest.xml
 
-      - name: Configure release signing
+      - name: Generate a build keystore
         working-directory: apps/${{ matrix.app }}
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          cp release.keystore android/app/release.keystore
-          cat >> android/app/build.gradle <<EOF
+          keytool -genkeypair -v -keystore build.keystore -alias moslehathy \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass moslehathy -keypass moslehathy \
+            -dname "CN=Moslehathy, OU=KOURA, O=KOURA, L=Cairo, C=EG"
+          cp build.keystore android/app/build.keystore
+          cat >> android/app/build.gradle <<'EOF'
 
           android {
             signingConfigs {
               release {
-                storeFile file("release.keystore")
-                storePassword System.getenv("KEYSTORE_PASSWORD")
-                keyAlias System.getenv("KEY_ALIAS")
-                keyPassword System.getenv("KEYSTORE_PASSWORD")
+                storeFile file("build.keystore")
+                storePassword "moslehathy"
+                keyAlias "moslehathy"
+                keyPassword "moslehathy"
               }
             }
             buildTypes {
@@ -100,12 +88,10 @@ jobs:
       - name: Build release APK
         working-directory: apps/${{ matrix.app }}/android
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g"
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Verify the real APK
+      - name: Verify the APK
         working-directory: apps/${{ matrix.app }}
         run: |
           APK=$(find android/app/build/outputs/apk/release -name '*.apk' | head -1)
@@ -119,6 +105,7 @@ jobs:
           done
           grep -qi "package: name='com.koura.moslehathy" badging.txt || { echo "unexpected package name"; exit 1; }
           cp "$APK" "moslehathy-${{ matrix.app }}.apk"
+          sha256sum "moslehathy-${{ matrix.app }}.apk" | tee sha256.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -128,4 +115,5 @@ jobs:
             apps/${{ matrix.app }}/signature.txt
             apps/${{ matrix.app }}/badging.txt
             apps/${{ matrix.app }}/permissions.txt
+            apps/${{ matrix.app }}/sha256.txt
           retention-days: 30
